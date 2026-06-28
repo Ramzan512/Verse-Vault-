@@ -24,26 +24,21 @@ export const Register = () => {
       const user = userCredential.user;
       console.log("User created in Auth:", user.uid);
       
-      await updateProfile(user, { displayName: name });
-      console.log("Profile updated.");
+      // Update profile in background
+      updateProfile(user, { displayName: name }).catch(console.error);
       
-      try {
-        await setDoc(doc(db, 'users', user.uid), {
-          name,
-          email,
-          createdAt: new Date().toISOString()
-        });
-        console.log("User document created in Firestore.");
-      } catch (dbError: any) {
-        console.error("Firestore creation error:", dbError);
-        // We still created the auth user, so we should let them proceed
-      }
+      // Create Firestore doc in background
+      setDoc(doc(db, 'users', user.uid), {
+        name,
+        email,
+        createdAt: new Date().toISOString()
+      }).catch(console.error);
 
       toast.success('Account created successfully!');
       navigate('/dashboard');
     } catch (error: any) {
       console.error("Firebase Registration Error:", error);
-      toast.error(error.message);
+      toast.error(error.message || "Failed to register");
     } finally {
       setLoading(false);
     }
@@ -69,7 +64,7 @@ export const Register = () => {
     try {
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
-      await checkAndCreateUser(result.user);
+      checkAndCreateUser(result.user).catch(console.error);
       toast.success('Logged in with Google!');
       navigate('/dashboard');
     } catch (error: any) {

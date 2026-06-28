@@ -44,7 +44,7 @@ export const Login = () => {
     try {
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
-      await checkAndCreateUser(result.user);
+      checkAndCreateUser(result.user).catch(console.error);
       toast.success('Logged in with Google!');
       navigate('/dashboard');
     } catch (error: any) {

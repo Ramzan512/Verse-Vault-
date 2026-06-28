@@ -32,34 +32,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
       if (user) {
+        // Set fallback profile immediately so UI can load
+        setUserProfile({
+          name: user.displayName || user.phoneNumber || 'User',
+          email: user.email || '',
+          createdAt: new Date().toISOString(),
+        });
+        setLoading(false); // unblock the UI
+
+        // Fetch actual profile from firestore in the background
         try {
-          const userDoc = await getDoc(doc(db, 'users', user.uid));
-          if (userDoc.exists()) {
+          const timeoutPromise = new Promise((_, reject) => 
+            setTimeout(() => reject(new Error("Firestore operation timed out")), 5000)
+          );
+          
+          const getDocPromise = getDoc(doc(db, 'users', user.uid));
+          const userDoc = await Promise.race([getDocPromise, timeoutPromise]) as any;
+          
+          if (userDoc && userDoc.exists && userDoc.exists()) {
             setUserProfile(userDoc.data() as UserProfile);
-          } else {
-            setUserProfile({
-              name: user.displayName || user.phoneNumber || 'User',
-              email: user.email || '',
-              createdAt: new Date().toISOString(),
-            });
           }
         } catch (error: any) {
-          if (error.message?.includes('offline')) {
-            console.warn("Firestore is offline, using fallback user profile.");
-            // Graceful fallback for offline/blocked network environments
-            setUserProfile({
-              name: user.displayName || user.phoneNumber || 'User',
-              email: user.email || '',
-              createdAt: new Date().toISOString(),
-            });
-          } else {
-            console.error("Error fetching user profile:", error);
-          }
+          console.warn("Background profile fetch failed or timed out:", error);
         }
       } else {
         setUserProfile(null);
+        setLoading(false);
       }
-      setLoading(false);
     });
 
     return unsubscribe;
