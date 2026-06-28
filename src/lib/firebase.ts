@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getAuth, setPersistence, browserLocalPersistence } from 'firebase/auth';
 import { initializeFirestore } from 'firebase/firestore';
 
 const firebaseConfig = {
@@ -14,7 +14,12 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
+
+// Explicitly set persistence to LOCAL
+setPersistence(auth, browserLocalPersistence).catch(console.error);
+
 export const db = initializeFirestore(app, {
   experimentalForceLongPolling: true
 }, 'ai-studio-d1fd59f6-862f-4551-8a54-fb17e75dc889');
+
 
