@@ -1,27 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
+import { Loader2 } from 'lucide-react';
 
-const COIN_IMAGES = {
-  'VERSE': 'https://i.postimg.cc/255WYZdm/IMG-20260531-120027.png',
-  'INJ': 'https://cryptologos.cc/logos/injective-inj-logo.svg',
-  'FET': 'https://cryptologos.cc/logos/fetch-ai-fet-logo.svg',
-  'ONDO': 'https://ui-avatars.com/api/?name=ONDO&background=1E293B&color=fff&rounded=true&bold=true',
-  'SUI': 'https://cryptologos.cc/logos/sui-sui-logo.svg',
-  'SEI': 'https://cryptologos.cc/logos/sei-sei-logo.svg',
-  'JASMY': 'https://cryptologos.cc/logos/jasmycoin-jasmy-logo.svg',
-  'AERO': 'https://ui-avatars.com/api/?name=AERO&background=1E293B&color=fff&rounded=true&bold=true',
-  'PENDLE': 'https://ui-avatars.com/api/?name=PENDLE&background=1E293B&color=fff&rounded=true&bold=true',
-  'AKT': 'https://ui-avatars.com/api/?name=AKT&background=1E293B&color=fff&rounded=true&bold=true',
-  'RENDER': 'https://cryptologos.cc/logos/render-token-rndr-logo.svg',
-  'AR': 'https://cryptologos.cc/logos/arweave-ar-logo.svg',
-  'TIA': 'https://cryptologos.cc/logos/celestia-tia-logo.svg',
-  'PYTH': 'https://cryptologos.cc/logos/pyth-network-pyth-logo.svg',
-  'BEAM': 'https://cryptologos.cc/logos/beam-beam-logo.svg',
-  'SUPER': 'https://ui-avatars.com/api/?name=SUPER&background=1E293B&color=fff&rounded=true&bold=true'
+const INITIAL_COIN_IMAGES: Record<string, string> = {
+  'Bitcoin': 'https://cryptologos.cc/logos/bitcoin-btc-logo.svg',
+  'Ethereum': 'https://cryptologos.cc/logos/ethereum-eth-logo.svg',
+  'BNB': 'https://cryptologos.cc/logos/bnb-bnb-logo.svg',
+  'Solana': 'https://cryptologos.cc/logos/solana-sol-logo.svg',
+  'Avalanche': 'https://cryptologos.cc/logos/avalanche-avax-logo.svg',
+  'Sui': 'https://cryptologos.cc/logos/sui-sui-logo.svg',
+  'Render': 'https://cryptologos.cc/logos/render-token-rndr-logo.svg',
+  'Aptos': 'https://cryptologos.cc/logos/aptos-apt-logo.svg',
+  'Arbitrum': 'https://cryptologos.cc/logos/arbitrum-arb-logo.svg',
+  'Optimism': 'https://cryptologos.cc/logos/optimism-ethereum-op-logo.svg',
+  'Toncoin': 'https://cryptologos.cc/logos/toncoin-ton-logo.svg',
+  'Verse': 'https://assets.coingecko.com/coins/images/28414/large/Verse.png'
 };
 
-const COIN_NAMES = Object.keys(COIN_IMAGES);
+const preloadImage = (name: string, url: string): Promise<{ name: string, url: string, success: boolean }> => {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve({ name, url, success: true });
+    img.onerror = () => resolve({ name, url, success: false });
+    img.src = url;
+  });
+};
 
 // Simple shuffle function
 const shuffleArray = (array: any[]) => {
@@ -33,9 +37,9 @@ const shuffleArray = (array: any[]) => {
   return newArray;
 };
 
-const getOptions = (target: string) => {
-  const others = COIN_NAMES.filter(n => n !== target);
-  const shuffledOthers = shuffleArray(others).slice(0, 5);
+const getOptions = (target: string, allCoins: string[]) => {
+  const others = allCoins.filter(n => n !== target);
+  const shuffledOthers = shuffleArray(others).slice(0, 3); // 3 wrong + 1 correct = 4 options
   return shuffleArray([target, ...shuffledOthers]);
 };
 
@@ -46,12 +50,14 @@ export const CryptoCoinChallenge = ({ onBack }: { onBack: () => void }) => {
   const [timeLeft, setTimeLeft] = useState(15);
   const [isFinished, setIsFinished] = useState(false);
   const [wrongAnswers, setWrongAnswers] = useState(0);
+  const [imagesLoading, setImagesLoading] = useState(true);
+  const [validImages, setValidImages] = useState<Record<string, string>>({});
 
-  const initGame = () => {
-    const selectedTargets = shuffleArray(COIN_NAMES).slice(0, 8);
+  const initGame = (availableCoins: string[]) => {
+    const selectedTargets = shuffleArray(availableCoins).slice(0, 8);
     setQuestions(selectedTargets.map(target => ({
       target,
-      options: getOptions(target)
+      options: getOptions(target, availableCoins)
     })));
     setCurrentQuestion(0);
     setScore(0);
@@ -61,11 +67,38 @@ export const CryptoCoinChallenge = ({ onBack }: { onBack: () => void }) => {
   };
 
   useEffect(() => {
-    initGame();
+    let mounted = true;
+    
+    const loadImages = async () => {
+      setImagesLoading(true);
+      const results = await Promise.all(
+        Object.entries(INITIAL_COIN_IMAGES).map(([name, url]) => preloadImage(name, url))
+      );
+      
+      if (!mounted) return;
+
+      const loadedImages = results.reduce((acc, curr) => {
+        if (curr.success) {
+          acc[curr.name] = curr.url;
+        }
+        return acc;
+      }, {} as Record<string, string>);
+      
+      setValidImages(loadedImages);
+      setImagesLoading(false);
+      
+      initGame(Object.keys(loadedImages));
+    };
+    
+    loadImages();
+    
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   useEffect(() => {
-    if (isFinished || questions.length === 0) return;
+    if (imagesLoading || isFinished || questions.length === 0) return;
 
     if (timeLeft === 0) {
       handleAnswer(''); // Timeout
@@ -77,7 +110,7 @@ export const CryptoCoinChallenge = ({ onBack }: { onBack: () => void }) => {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [timeLeft, isFinished, questions]);
+  }, [timeLeft, isFinished, questions, imagesLoading]);
 
   const handleAnswer = (selectedCoin: string) => {
     if (selectedCoin === questions[currentQuestion].target) {
@@ -95,8 +128,17 @@ export const CryptoCoinChallenge = ({ onBack }: { onBack: () => void }) => {
   };
 
   const restartQuiz = () => {
-    initGame();
+    initGame(Object.keys(validImages));
   };
+
+  if (imagesLoading) {
+    return (
+      <div className="bg-gradient-to-br from-[#1E293B] to-[#0F172A] rounded-[32px] border border-slate-700 p-8 shadow-sm text-white flex flex-col items-center justify-center min-h-[400px]">
+        <Loader2 className="w-8 h-8 animate-spin text-[#F5C542] mb-4" />
+        <p className="text-slate-400 font-medium animate-pulse">Loading challenge assets...</p>
+      </div>
+    );
+  }
 
   if (questions.length === 0) return null;
 
@@ -183,7 +225,7 @@ export const CryptoCoinChallenge = ({ onBack }: { onBack: () => void }) => {
           <h3 className="text-center text-2xl font-bold mb-8 text-white">
             Select the {question.target} logo
           </h3>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mx-auto max-w-xl">
+          <div className="grid grid-cols-2 gap-4 mx-auto max-w-lg">
             {question.options.map((coinName, index) => (
               <button
                 key={index}
@@ -191,9 +233,9 @@ export const CryptoCoinChallenge = ({ onBack }: { onBack: () => void }) => {
                 className="aspect-square flex flex-col items-center justify-center p-4 bg-white/5 border border-white/10 hover:bg-white/10 hover:border-[#F5C542]/50 transition-all rounded-3xl gap-4 group"
               >
                 <img 
-                  src={COIN_IMAGES[coinName as keyof typeof COIN_IMAGES]} 
-                  alt="crypto logo" 
-                  className="w-16 h-16 object-contain pointer-events-none group-hover:scale-110 transition-transform"
+                  src={validImages[coinName]} 
+                  alt={`${coinName} logo`} 
+                  className="w-16 h-16 md:w-20 md:h-20 object-contain pointer-events-none group-hover:scale-110 transition-transform"
                   referrerPolicy="no-referrer"
                 />
               </button>
